@@ -57,7 +57,7 @@ export const consultarDatos = (req, res, next) => {
   connection.query(sql, (err, results) => {
     if (err) {
       console.error("Error al consultar los proveedores:", err);
-      return res.status(500).json({ error: "Error al consultar los datos." });
+      return res.status(500).json({ error: "Error al consultar los datos del proveedor." });
     }
 
     return res.status(200).json({
