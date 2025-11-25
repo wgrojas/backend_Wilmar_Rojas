@@ -1,19 +1,18 @@
 // Importo la conexión a la base de datos
 import connection from "../../lib/db.js";
 
-/* FUNCIÓN: crearDatos Esta función inserta un nuevo proveedor, pero primero verifica que no exista otro con el mismo nombre o correo. */
+/* ===========================
+   CREAR PROVEEDOR
+=========================== */
 export const crearDatos = (req, res, next) => {
   console.log("🚀 ~ crearDatos ~ body recibido:", req.body);
 
-  // Extraigo los datos que llegan desde el frontend
   const { nombre, telefono, direccion, correo } = req.body;
 
-  // Verifico que no haya campos vacíos
   if (!nombre || !telefono || !direccion || !correo) {
     return res.status(400).json({ error: "Faltan datos en la solicitud." });
   }
 
-  // Primero verifico si ya existe un proveedor con ese nombre o correo
   const sqlVerificar = "SELECT * FROM proveedor WHERE nombre = ? OR correo = ?";
   const paramsVerificar = [nombre, correo];
 
@@ -25,16 +24,12 @@ export const crearDatos = (req, res, next) => {
         .json({ error: "Error al verificar el proveedor." });
     }
 
-    // Si la consulta devuelve algún resultado, el proveedor ya existe
     if (results.length > 0) {
-      console.log("El proveedor ya existe en la base de datos.");
       return res.status(409).json({
-        // 409 = conflicto (recurso duplicado)
         message: "El proveedor ya está registrado.",
       });
     }
 
-    // Si no existe, se crea normalmente el nuevo registro
     const sqlInsertar =
       "INSERT INTO proveedor (nombre, telefono, direccion, correo) VALUES (?, ?, ?, ?)";
     const paramsInsertar = [nombre, telefono, direccion, correo];
@@ -45,8 +40,6 @@ export const crearDatos = (req, res, next) => {
         return res.status(500).json({ error: "Error al crear el proveedor." });
       }
 
-      console.log("Proveedor insertado con ID:", result.insertId);
-
       return res.status(201).json({
         message: "Proveedor creado correctamente",
         id: result.insertId,
@@ -55,34 +48,18 @@ export const crearDatos = (req, res, next) => {
   });
 };
 
-/* FUNCIÓN: consultarDatos
-   Esta función consulta todos los proveedores guardados
-   en la base de datos y los devuelve al frontend en formato JSON.*/
+/* ===========================
+   CONSULTAR PROVEEDORES
+=========================== */
 export const consultarDatos = (req, res, next) => {
-  console.log("He ingresado a la función consultarDatos!");
-
-  // Consulta SQL para traer todos los proveedores
   const sql = "SELECT * FROM proveedor";
 
-  // Ejecuto la consulta
   connection.query(sql, (err, results) => {
     if (err) {
-      // Si hay un error, lo muestro en consola y respondo con error
       console.error("Error al consultar los proveedores:", err);
       return res.status(500).json({ error: "Error al consultar los datos." });
     }
 
-    // Si no hay error, verifico si hay registros
-    if (results.length === 0) {
-      console.log("No hay proveedores registrados en la base de datos.");
-      return res.status(200).json({
-        message: "No hay proveedores registrados.",
-        data: [],
-      });
-    }
-
-    // Si hay resultados, los muestro en consola y los envío al frontend
-    console.log("Proveedores encontrados:", results.length);
     return res.status(200).json({
       message: "Consulta realizada correctamente",
       total: results.length,
@@ -91,14 +68,95 @@ export const consultarDatos = (req, res, next) => {
   });
 };
 
-/*  FUNCIÓN: eliminarDatos(En el futuro eliminará un proveedor por su ID)*/
+/* ===========================
+   ELIMINAR PROVEEDOR POR ID
+=========================== */
 export const eliminarDatos = (req, res, next) => {
   console.log("He ingresado a la función eliminarDatos!");
-  res.status(200).json({ message: "Eliminación ejecutada correctamente" });
+
+  const { id } = req.params;
+
+  if (!id) {
+    return res.status(400).json({ error: "No se envió el ID del proveedor." });
+  }
+
+  const sql = "DELETE FROM proveedor WHERE id = ?";
+
+  connection.query(sql, [id], (err, result) => {
+    if (err) {
+      console.error("Error al eliminar proveedor:", err);
+      return res.status(500).json({ error: "Error al eliminar el proveedor." });
+    }
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Proveedor no encontrado." });
+    }
+
+    return res.status(200).json({
+      message: "Proveedor eliminado correctamente",
+      id
+    });
+  });
 };
 
-/* FUNCIÓN: actualizarDatos(Servirá para editar los datos de un proveedor)*/
+/* ===========================
+   ACTUALIZAR PROVEEDOR POR ID
+=========================== */
 export const actualizarDatos = (req, res, next) => {
   console.log("He ingresado a la función actualizarDatos!");
-  res.status(200).json({ message: "Actualización ejecutada correctamente" });
+
+  const { id } = req.params;
+  const { nombre, telefono, direccion, correo } = req.body;
+
+  if (!id) {
+    return res.status(400).json({ error: "Falta el ID del proveedor." });
+  }
+
+  if (!nombre || !telefono || !direccion || !correo) {
+    return res.status(400).json({ error: "Faltan datos en la solicitud." });
+  }
+
+  // Verificar que el nuevo nombre o correo no estén repetidos (excepto en el mismo ID)
+  const sqlVerificar =
+    "SELECT * FROM proveedor WHERE (nombre = ? OR correo = ?) AND id != ?";
+
+  connection.query(sqlVerificar, [nombre, correo, id], (err, results) => {
+    if (err) {
+      console.error("Error al verificar duplicados:", err);
+      return res.status(500).json({ error: "Error al verificar los datos." });
+    }
+
+    if (results.length > 0) {
+      return res.status(409).json({
+        message: "Otro proveedor ya tiene ese nombre o correo.",
+      });
+    }
+
+    // Si no hay duplicados, actualizar
+    const sqlActualizar = `
+      UPDATE proveedor 
+      SET nombre = ?, telefono = ?, direccion = ?, correo = ?
+      WHERE id = ?
+    `;
+
+    const params = [nombre, telefono, direccion, correo, id];
+
+    connection.query(sqlActualizar, params, (err, result) => {
+      if (err) {
+        console.error("Error al actualizar proveedor:", err);
+        return res
+          .status(500)
+          .json({ error: "Error al actualizar el proveedor." });
+      }
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ message: "Proveedor no encontrado." });
+      }
+
+      return res.status(200).json({
+        message: "Proveedor actualizado correctamente",
+        id
+      });
+    });
+  });
 };
