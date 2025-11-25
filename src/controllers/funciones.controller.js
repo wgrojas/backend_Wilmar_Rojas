@@ -6,7 +6,7 @@ import connection from "../../lib/db.js";
 =========================== */
 export const crearDatos = (req, res) => {
   console.log("🚀 ~ crearDatos ~ body recibido:", req.body);
-
+  console.log("He ingresado a la función crearDatos!");
   const { nombre, telefono, direccion, correo } = req.body;
 
   if (!nombre || !telefono || !direccion || !correo) {
@@ -52,6 +52,7 @@ export const crearDatos = (req, res) => {
 =========================== */
 export const consultarDatos = (req, res) => {
   const sql = "SELECT * FROM proveedor";
+  console.log("He ingresado a la función consultarDatos!");
 
   connection.query(sql, (err, results) => {
     if (err) {
